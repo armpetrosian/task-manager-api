@@ -3,18 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\IndexTaskRequest;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\Task;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
 class TaskController extends Controller
 {
-    private const SORTABLE_COLUMNS = ['due_date', 'created_at'];
-
     private const DEFAULT_PER_PAGE = 15;
 
     #[OA\Get(
@@ -41,30 +39,27 @@ class TaskController extends Controller
                     ]
                 )
             ),
+            new OA\Response(response: 422, description: 'Некорректные параметры запроса', content: new OA\JsonContent(ref: '#/components/schemas/ValidationError')),
         ]
     )]
-    public function index(Request $request): JsonResponse
+    public function index(IndexTaskRequest $request): JsonResponse
     {
+        $validated = $request->validated();
         $query = Task::query();
 
-        if ($search = $request->query('search')) {
-            $query->where('title', 'like', '%'.$search.'%');
+        if (filled($validated['search'] ?? null)) {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $validated['search']);
+            $query->whereRaw("title LIKE ? ESCAPE '!'", ['%'.$escaped.'%']);
         }
 
-        $sort = $request->query('sort');
-        if (in_array($sort, self::SORTABLE_COLUMNS, true)) {
-            $direction = $request->query('order', 'asc');
-            $direction = in_array(strtolower((string) $direction), ['asc', 'desc'], true)
-                ? strtolower((string) $direction)
-                : 'asc';
-
-            $query->orderBy($sort, $direction);
+        if (isset($validated['sort'])) {
+            $direction = $validated['order'] ?? 'asc';
+            $query->orderBy($validated['sort'], $direction)->orderBy('id', $direction);
         } else {
-            $query->latest();
+            $query->latest()->orderByDesc('id');
         }
 
-        $perPage = (int) $request->query('per_page', self::DEFAULT_PER_PAGE);
-        $perPage = $perPage > 0 && $perPage <= 100 ? $perPage : self::DEFAULT_PER_PAGE;
+        $perPage = (int) ($validated['per_page'] ?? self::DEFAULT_PER_PAGE);
 
         $tasks = $query->paginate($perPage)->appends($request->query());
 

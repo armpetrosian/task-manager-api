@@ -28,7 +28,7 @@ class UpdateTaskRequest extends FormRequest
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],
             'due_date' => ['sometimes', 'nullable', 'date'],
-            'status' => ['sometimes', 'nullable', new Enum(TaskStatus::class)],
+            'status' => ['sometimes', 'required', new Enum(TaskStatus::class)],
             'priority' => ['sometimes', 'nullable', new Enum(TaskPriority::class)],
             'category' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];

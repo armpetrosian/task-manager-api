@@ -28,7 +28,7 @@ class StoreTaskRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'due_date' => ['nullable', 'date'],
-            'status' => ['nullable', new Enum(TaskStatus::class)],
+            'status' => ['sometimes', 'required', new Enum(TaskStatus::class)],
             'priority' => ['nullable', new Enum(TaskPriority::class)],
             'category' => ['nullable', 'string', 'max:255'],
         ];

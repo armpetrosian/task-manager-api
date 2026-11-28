@@ -173,4 +173,94 @@ class TaskApiTest extends TestCase
 
         $response->assertNotFound();
     }
+
+
+    public function test_it_defaults_status_to_not_done_when_omitted(): void
+    {
+        $id = $this->postJson('/api/tasks', ['title' => 'Задача'])->json('id');
+
+        $this->getJson("/api/tasks/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'не выполнена');
+    }
+
+    public function test_it_rejects_null_status_on_create(): void
+    {
+        $response = $this->postJson('/api/tasks', ['title' => 'Задача', 'status' => null]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_it_rejects_null_status_on_update(): void
+    {
+        $task = Task::factory()->create();
+
+        $response = $this->putJson("/api/tasks/{$task->id}", ['status' => null]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_it_rejects_array_query_parameters(): void
+    {
+        $this->getJson('/api/tasks?search[]=x')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['search']);
+
+        $this->getJson('/api/tasks?sort=due_date&order[]=asc')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['order']);
+    }
+
+    public function test_it_rejects_invalid_list_parameters(): void
+    {
+        $this->getJson('/api/tasks?sort=title&order=sideways&per_page=500')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['sort', 'order', 'per_page']);
+    }
+
+    public function test_it_treats_like_wildcards_in_search_literally(): void
+    {
+        Task::factory()->create(['title' => 'Скидка 50% на всё']);
+        Task::factory()->create(['title' => 'snake_case']);
+        Task::factory()->create(['title' => 'Обычная задача']);
+
+        $this->getJson('/api/tasks?search='.urlencode('%'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Скидка 50% на всё');
+
+        $this->getJson('/api/tasks?search=_')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'snake_case');
+    }
+
+    public function test_it_paginates_stably_when_sort_values_are_equal(): void
+    {
+        $dueDate = now()->addDay();
+        $tasks = Task::factory()->count(4)->create(['due_date' => $dueDate]);
+
+        $page1 = $this->getJson('/api/tasks?sort=due_date&order=asc&per_page=2&page=1')->json('data');
+        $page2 = $this->getJson('/api/tasks?sort=due_date&order=asc&per_page=2&page=2')->json('data');
+
+        $ids = collect([...$page1, ...$page2])->pluck('id')->all();
+
+        $this->assertSame($tasks->pluck('id')->sort()->values()->all(), $ids);
+    }
+
+    public function test_unknown_api_route_returns_generic_404(): void
+    {
+        $this->getJson('/api/unknown-endpoint')
+            ->assertNotFound()
+            ->assertJson(['message' => 'Not found']);
+    }
+
+    public function test_missing_task_returns_task_not_found_message(): void
+    {
+        $this->getJson('/api/tasks/999999')
+            ->assertNotFound()
+            ->assertJson(['message' => 'Task not found']);
+    }
 }

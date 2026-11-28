@@ -1,7 +1,9 @@
-FROM php:8.4-cli-alpine
+FROM php:8.4-cli
 
-RUN apk add --no-cache libzip-dev oniguruma-dev \
-    && docker-php-ext-install pdo_mysql mbstring bcmath zip
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libzip-dev libonig-dev unzip \
+    && docker-php-ext-install pdo_mysql mbstring bcmath zip \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
