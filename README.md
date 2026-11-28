@@ -1,6 +1,6 @@
 # Task Manager API
 
-Тестовое задание: REST API для управления списком задач (To-Do). Реализовано на **Laravel 13** (PHP 8.4), с документацией **Swagger (OpenAPI 3)**, тестами **PHPUnit** и запуском через **Docker**.
+REST API для управления списком задач (To-Do). Реализовано на **Laravel 13** (PHP 8.4), с документацией **Swagger (OpenAPI 3)**, тестами **PHPUnit** и запуском через **Docker**.
 
 ## Функционал
 
